@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>インフルエンザ警報 予報ボード</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=Zen+Kaku+Gothic+New:wght@700;900&display=swap" rel="stylesheet">
+<style>
+/* 配置：上に要約の帯、その下に4列のボード（超過中／高／中／低）。カードは都道府県1つ */
+:root{
+  --bg:#f3f5f4; --panel:#ffffff; --ink:#17201d; --sub:#5b6964; --line:#d9dfdc;
+  --accent:#0f6b5c;
+  --over:#8e1b3a; --high:#c4551a; --mid:#a98307; --low:#4a7a8c;
+  --over-bg:#f7e4e9; --high-bg:#fbeadd; --mid-bg:#f8f0cf; --low-bg:#e2eef2;
+  --display:"Zen Kaku Gothic New","BIZ UDPGothic","Hiragino Sans","Yu Gothic",sans-serif;
+  --body:"BIZ UDPGothic","Hiragino Sans","Yu Gothic",Meiryo,sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#121715; --panel:#1b2220; --ink:#e7eeeb; --sub:#9aaaa4; --line:#2e3936;
+    --accent:#5fc7b3;
+    --over:#f08aa5; --high:#f2a06c; --mid:#e3c458; --low:#8cc3d6;
+    --over-bg:#3a1b25; --high-bg:#3a2617; --mid-bg:#35300f; --low-bg:#172d35;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#121715; --panel:#1b2220; --ink:#e7eeeb; --sub:#9aaaa4; --line:#2e3936;
+  --accent:#5fc7b3;
+  --over:#f08aa5; --high:#f2a06c; --mid:#e3c458; --low:#8cc3d6;
+  --over-bg:#3a1b25; --high-bg:#3a2617; --mid-bg:#35300f; --low-bg:#172d35;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.6;font-variant-numeric:tabular-nums}
+.wrap{max-width:1280px;margin:0 auto;padding:24px 16px 40px;display:flex;flex-direction:column;gap:18px}
+h1{font-family:var(--display);font-weight:900;font-size:26px;line-height:1.25;margin:0;text-wrap:balance}
+.lead{color:var(--sub);margin:4px 0 0;max-width:65ch}
+.meta{display:flex;flex-wrap:wrap;gap:8px 18px;color:var(--sub);font-size:13px}
+.meta b{color:var(--ink);font-weight:700}
+.summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.tile{background:var(--panel);border:1px solid var(--line);border-left:6px solid var(--c);border-radius:8px;padding:10px 12px}
+.tile .num{font-family:var(--display);font-weight:900;font-size:30px;line-height:1.1}
+.tile .lab{font-size:12.5px;color:var(--sub)}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;justify-content:space-between}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--panel)}
+.seg button{font:inherit;font-size:13px;padding:6px 12px;border:0;background:transparent;color:var(--sub);cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--panel);font-weight:700}
+.seg button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.legend{font-size:12.5px;color:var(--sub);display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}
+.board{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;align-items:start}
+.col{background:var(--cb);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.col h2{font-family:var(--display);font-size:15px;font-weight:700;margin:0;display:flex;justify-content:space-between;align-items:baseline;gap:8px;color:var(--c)}
+.col h2 span{font-family:var(--body);font-size:12px;font-weight:400;color:var(--sub)}
+.col p{margin:0;font-size:12px;color:var(--sub)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:9px 10px;display:flex;flex-direction:column;gap:5px}
+.row{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.name{font-weight:700;font-size:15px}
+.prob{font-family:var(--display);font-weight:900;font-size:18px;color:var(--c)}
+.track{height:5px;background:var(--line);border-radius:3px;overflow:hidden}
+.track i{display:block;height:100%;background:var(--c);border-radius:3px}
+.small{font-size:12px;color:var(--sub);display:flex;flex-wrap:wrap;gap:2px 10px}
+.small b{color:var(--ink);font-weight:700}
+.chip{display:inline-block;font-size:11px;padding:0 6px;border-radius:9px;border:1px solid var(--line);color:var(--sub);white-space:nowrap}
+.chip.hit{border-color:var(--over);color:var(--over);font-weight:700}
+.up{color:var(--over)} .down{color:var(--low)}
+.notes{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.notes h3{font-family:var(--display);font-size:15px;margin:0 0 6px}
+.notes ul{margin:0;padding-left:1.2em;max-width:75ch}
+.notes li{margin:3px 0}
+table{border-collapse:collapse;font-size:13px;margin-top:8px}
+th,td{padding:4px 12px 4px 0;text-align:right;border-bottom:1px solid var(--line)}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--sub);font-weight:400}
+.tw{overflow-x:auto}
+@media (max-width:900px){.board{grid-template-columns:repeat(2,minmax(0,1fr))}.summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:480px){.board{grid-template-columns:1fr}h1{font-size:22px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>インフルエンザ警報 予報ボード</h1>
+    <p class="lead">定点当たり報告数が、2〜4週先に警報レベル（30）を超える確率を、都道府県ごとに並べています。</p>
+  </header>
+  <div class="meta" id="meta"><span>読み込み中…</span></div>
+  <section class="summary" id="summary" aria-label="要約"></section>
+  <div class="bar">
+    <div class="seg" role="group" aria-label="カードの並び順">
+      <button type="button" id="sort-p" aria-pressed="true">確率の高い順</button>
+      <button type="button" id="sort-y" aria-pressed="false">実績の多い順</button>
+      <button type="button" id="sort-g" aria-pressed="false">伸びの大きい順</button>
+    </div>
+    <div class="legend">
+      <span><span class="chip hit">延長 30以上</span> 直近1週の伸びが続くと、4週で30を超える</span>
+      <span><span class="chip">延長 30未満</span> 続いても届かない</span>
+    </div>
+  </div>
+  <section class="board" id="board" aria-label="予報ボード"></section>
+  <section class="notes">
+    <h3>このボードの読み方</h3>
+    <ul>
+      <li>確率は、47都道府県をまとめて学習したLightGBMの出力です。「基準まで遠いほど下がる」「伸びが大きいほど上がる」という向きの制約を入れています。</li>
+      <li>カードの「延長」は、直近1週の伸び率がそのまま4週続いた場合の単純な見込みです。1週だけの伸びなので、ぶれやすい数字です。確率と延長が食い違うカードは、次の週の実績を見て判断してください。</li>
+      <li id="note10"></li>
+      <li>速報値はあとから修正されます。2025年4月の定点変更で、定点当たりは以前より高めに出ます。</li>
+    </ul>
+    <h3 style="margin-top:14px">過去のシーズンでの当たり具合（警報レベル、2023年以降）</h3>
+    <div class="tw"><table>
+      <thead><tr><th>警戒を出す線</th><th>当たった割合</th><th>超えた週のうち拾えた割合</th><th>警戒の数</th></tr></thead>
+      <tbody id="valid"></tbody>
+    </table></div>
+    <ul style="margin-top:8px">
+      <li>出た警戒の多くは当たりますが、見逃しが多いモデルです。「低」の列は「超えない」という意味ではありません。</li>
+      <li>過去のシーズンだけで学習して次のシーズンを予測する、という手順で確かめた数字です。</li>
+      <li>データ：感染症発生動向調査（IDWR速報、国立健康危機管理研究機構）。コードと手法は <a href="https://github.com/Sekine53629/flu-forecast-japan">GitHub</a> にあります。</li>
+    </ul>
+  </section>
+</div>
+<script>
+let DATA = [];
+const COLS = [
+  {id:"over", title:"警報レベル 超過中", sub:"最新の実績が30以上", c:"--over", bg:"--over-bg", test:d=>d.p30===null},
+  {id:"high", title:"見込み 高", sub:"確率70%以上", c:"--high", bg:"--high-bg", test:d=>d.p30!==null&&d.p30>=70},
+  {id:"mid",  title:"見込み 中", sub:"確率50〜69%", c:"--mid",  bg:"--mid-bg",  test:d=>d.p30!==null&&d.p30>=50&&d.p30<70},
+  {id:"low",  title:"見込み 低", sub:"確率50%未満", c:"--low",  bg:"--low-bg",  test:d=>d.p30!==null&&d.p30<50},
+];
+const growth = d => d.py > 0 ? d.y/d.py - 1 : 0;
+const SORTS = {p:(a,b)=>(b.p30??101)-(a.p30??101)||b.y-a.y, y:(a,b)=>b.y-a.y, g:(a,b)=>growth(b)-growth(a)};
+let sortKey = "p";
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
+function card(d,c){
+  const g = growth(d), arrow = g>=0.03?'<span class="up">▲</span>':g<=-0.03?'<span class="down">▼</span>':'―';
+  const prob = d.p30===null ? '超過中' : d.p30+'%';
+  const w = d.p30===null ? 100 : d.p30;
+  const ex = d.ex>=30 ? `<span class="chip hit">延長 ${d.ex.toFixed(0)}</span>` : `<span class="chip">延長 ${d.ex.toFixed(0)}</span>`;
+  const p10 = d.p10===null ? '注意報 超過中' : `注意報 ${d.p10}%`;
+  return `<article class="card" style="--c:var(${c})">
+    <div class="row"><span class="name">${esc(d.n)}</span><span class="prob">${prob}</span></div>
+    <div class="track"><i style="width:${w}%"></i></div>
+    <div class="small"><span>実績 <b>${d.y.toFixed(1)}</b>（前週 ${d.py.toFixed(1)} ${arrow} ${(g*100>=0?'+':'')+(g*100).toFixed(0)}%）</span></div>
+    <div class="small">${ex}<span>${p10}</span></div>
+  </article>`;
+}
+function render(){
+  const rows = [...DATA].sort(SORTS[sortKey]);
+  document.getElementById("board").innerHTML = COLS.map(c=>{
+    const items = rows.filter(c.test);
+    return `<div class="col" style="--c:var(${c.c});--cb:var(${c.bg})"><h2>${c.title}<span>${items.length}県</span></h2><p>${c.sub}</p>${items.map(d=>card(d,c.c)).join("")}</div>`;
+  }).join("");
+  document.getElementById("summary").innerHTML = COLS.map(c=>{
+    const n = DATA.filter(c.test).length;
+    return `<div class="tile" style="--c:var(${c.c})"><div class="num">${n}</div><div class="lab">${c.title}（${c.sub}）</div></div>`;
+  }).join("");
+}
+for (const k of ["p","y","g"]) document.getElementById("sort-"+k).addEventListener("click",()=>{
+  sortKey = k;
+  for (const j of ["p","y","g"]) document.getElementById("sort-"+j).setAttribute("aria-pressed", String(j===k));
+  render();
+});
+const jdate = s => { const [y,m,d] = s.split("-").map(Number); return `${y}年${m}月${d}日`; };
+const pct = v => v===null||v===undefined ? null : Math.round(v*100);
+async function load(){
+  const meta = document.getElementById("meta");
+  try{
+    const r = await fetch("data/latest.json", {cache:"no-store"});
+    if(!r.ok) throw new Error("HTTP "+r.status);
+    const j = await r.json();
+    const W = "警報(30)", A = "注意報(10)";
+    DATA = j.prefectures.map(p=>({n:p.pref, y:p.latest, py:p.prev, ex:p.extended, p30:pct(p.prob[W]), p10:pct(p.prob[A])}));
+    meta.innerHTML = `<span>予報の対象 <b>${jdate(j.target_from)}〜${jdate(j.target_to)}</b></span>
+      <span>最新の実績 <b>${jdate(j.latest_week)}の週</b>（IDWR速報、全国 ${j.national}）</span>
+      <span>更新 <b>${esc(j.generated_at)}</b></span>`;
+    const over10 = DATA.filter(d=>d.p10===null).length, rest = DATA.filter(d=>d.p10!==null);
+    document.getElementById("note10").textContent = rest.length
+      ? `注意報レベル（10）は、${over10}県がすでに超過中です。残り${rest.length}県の確率は${Math.min(...rest.map(d=>d.p10))}〜${Math.max(...rest.map(d=>d.p10))}%です。`
+      : `注意報レベル（10）は、全${over10}県が超過中です。`;
+    const v = (j.validation||{})[W];
+    document.getElementById("valid").innerHTML = v && v.alerts ? v.alerts.slice().reverse().map(a=>
+      `<tr><td>確率${Math.round(a.cut*100)}%以上</td><td>${Math.round(a.precision*100)}%</td><td>${Math.round(a.recall*100)}%</td><td>${a.n}</td></tr>`).join("")
+      : `<tr><td colspan="4">検証の結果がありません</td></tr>`;
+    render();
+  }catch(e){
+    meta.innerHTML = `<span>データを読み込めませんでした（${esc(e.message)}）。時間をおいて開き直してください。</span>`;
+  }
+}
+load();
+</script>
+</body>
+</html>
